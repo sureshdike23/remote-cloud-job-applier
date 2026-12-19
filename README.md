@@ -158,6 +158,78 @@ python src/main.py --report
 
 ---
 
+## ❓ Scheduler & Daily Run FAQ
+
+Quick answers about running the robot every day automatically.
+
+### 1. Does my computer need to be ON for scheduled runs?
+
+**Yes.** The daily schedule (the `crontab` line from Step 4) runs on your own computer, so the computer must be **on and awake** at the scheduled time.
+
+| Computer state | Does the scheduled run happen? |
+|---|---|
+| **ON** and awake | ✅ Yes |
+| **Sleep** (screen dark, computer asleep) | ❌ No. The run is skipped. It is **not** caught up when the computer wakes. |
+| **Shut Down** (powered off) | ❌ No |
+
+**How to stop a Mac from sleeping while plugged in:**
+1. Open **System Settings**.
+2. Click **Battery** (laptops) or **Energy** / **Energy Saver** (desktops), then click **Options…**.
+3. Turn on **Prevent automatic sleeping on power adapter when the display is off**.
+
+> 💡 The screen can go dark. The computer keeps running. Keep the laptop plugged in.
+
+### 2. Will browser windows pop up during scheduled background runs?
+
+**Yes, in this version.** The robot opens a Chrome window with one tab per job site, the same as when you run it by hand. There is **no `--headless` option yet**, so do not add it to the command. It will not work.
+
+When the run finishes, the robot emails you the **3-table report** (even if it found 0 jobs). That email is the main way to see the results.
+
+### 3. What happens if I miss a scheduled run?
+
+Missed runs are **skipped**. They are not saved up or delayed.
+
+- With the example line from Step 4 (runs at **9:00 AM** every day), if the computer is off at 9:00 AM, that day's run does not happen. The next run is **9:00 AM the next day**.
+- Want a second daily chance, such as 4:00 PM? Add another line to `crontab -e`:
+  ```
+  0 16 * * * cd /path/to/remote-cloud-job-applier && .venv/bin/python src/main.py --portal all >> data/run.log 2>&1
+  ```
+- You can also run it by hand any time (see Question 4). It will **not** apply the same job twice, because every job is written to `data/applied_jobs.csv` and skipped if it is already there.
+
+### 4. How do I run it manually anytime?
+
+Open Terminal, go to your project folder, then paste these two lines (press Enter after each):
+
+```bash
+cd /path/to/remote-cloud-job-applier
+source .venv/bin/activate && python src/main.py --portal all
+```
+
+- Replace `/path/to/remote-cloud-job-applier` with your real project folder.
+- If `AUTO_SUBMIT=false` in `.env`, the robot waits for you. Click **Submit** in the browser, then press **Enter** in Terminal.
+
+### 5. How do I pause or completely stop/delete the automatic schedule?
+
+**Mac or Linux (`crontab`, from Step 4):**
+- See what is scheduled: `crontab -l`
+- Remove **all** scheduled jobs for your user account: `crontab -r`
+  > ⚠️ `crontab -r` deletes **every** cron job on that account, not just this one. To remove only this project's line, run `crontab -e`, delete that line, and save.
+
+**Mac only, if you made a `launchd` job named `com.jobapplier.daily.plist`:**
+```bash
+launchctl unload ~/Library/LaunchAgents/com.jobapplier.daily.plist
+rm ~/Library/LaunchAgents/com.jobapplier.daily.plist
+```
+(`unload` stops it. `rm` deletes the file so it does not come back.)
+
+**Windows (Task Scheduler):**
+1. Open **Task Scheduler** and click **Task Scheduler Library** on the left.
+2. Find your task (the name you gave it in Step 4).
+3. To **pause**: right-click it → **Disable**.
+4. To **delete**: right-click it → **Delete**.
+
+---
+
 ## 🆘 Troubleshooting
 
 | Problem | What to do |
