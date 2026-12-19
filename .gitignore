@@ -1,0 +1,12 @@
+.env
+browser_profile/
+data/*.csv
+__pycache__/
+*.pyc
+.venv/
+venv/
+.DS_Store
+.claude/
+resume/*.pdf
+config.yaml
+data/*.log

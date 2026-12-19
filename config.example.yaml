@@ -1,0 +1,105 @@
+# COPY this file to config.yaml, then replace EVERY placeholder with your own details.
+candidate:
+  name: "Your Full Name"
+  email: "your.email@example.com"
+  phone: "9999999999"
+  phone_secondary: "8888888888"
+  github: "https://github.com/your-username"
+  resume: "resume/Your_Resume.pdf"
+
+target_titles:
+  - Cloud Operation Manager
+  - Cloud Operations Lead
+  - Cloud AI Engineer
+  - Cloud AI Architect
+  - Cloud Architect
+  - Principal Cloud Architect
+  - Cloud Lead
+  - Cloud DevOps Engineer
+  - Cloud Infrastructure Manager
+  - Cloud Consultant
+  - Cloud Engineer
+  - Cloud Manager
+  - AWS Cloud Architect
+  - Azure Cloud Architect
+  - GCP Cloud Architect
+
+# MUST BE 100% LOWERCASE (code compares against lowercase titles)
+title_keywords:
+  - cloud operation
+  - cloud operations
+  - cloud engineer
+  - cloud ai
+  - cloud devops
+  - cloud, devops
+  - cloud lead
+  - cloud architect
+  - cloud consultant
+  - cloud manager
+  - cloud infrastructure
+  - cloud platform
+  - aws cloud
+  - gcp cloud
+  - azure cloud
+  - devops architect
+  - devops lead
+  - devops manager
+  - sre lead
+  - sre manager
+
+# Any of these in the job header/description means REJECT (hybrid cloud is already safely ignored)
+reject_keywords:
+  - hybrid
+  - on-site
+  - onsite
+  - on site
+  - work from office
+  - work from office only
+  - relocation
+  - relocate
+
+# Words that prove the job is remote
+remote_keywords:
+  - remote
+  - work from home
+  - wfh
+
+# Screening answers (MUST use pure numbers for CTC/experience/notice and 100% lowercase keys)
+screening:
+  years_experience: "10"
+  current_ctc: "20"
+  expected_ctc: "30"
+  notice_period: "60"
+  notice_period_text: "60 days"
+  location: "Remote"
+  willing_remote: "Yes"
+  authorized: "Yes"
+  # Years of experience per skill. EDIT these to your own real numbers.
+  keyword_answers:
+    aws: "3"
+    azure: "3"
+    gcp: "3"
+    terraform: "3"
+    kubernetes: "3"
+    devops: "3"
+    ci/cd: "3"
+    jenkins: "3"
+    linux: "3"
+    redhat: "3"
+    cloud: "3"
+    docker: "3"
+    python: "3"
+    ansible: "3"
+    sre: "3"
+    management: "3"
+    leadership: "3"
+    ai: "3"
+    genai: "3"
+    llm: "3"
+    bedrock: "3"
+    anthropic: "3"
+    claude: "3"
+    github copilot: "3"
+    microsoft copilot: "3"
+    copilot: "3"
+    openai: "3"
