@@ -3,12 +3,13 @@ import re
 from urllib.parse import quote
 
 from browser_manager import get_tab
-from common import (already_processed, applied_today, human_delay, remote_verdict,
+from common import (already_processed, applied_today, badge_text, human_delay, remote_verdict,
                     record, scoped_text, settings, title_matches, ROOT)
 from form_filler import FormFiller
 
 PORTAL = "naukri"
-HEADER_SEL = ["[class*='jhc__wrapper']", "[class*='jd-header']", "header[class*='job']"]
+HEADER_SEL = ["[class*='jhc__wrapper']", "[class*='jd-header']", "header[class*='job']",
+              "[class*='jhc__loc']", "[class*='jhc__wfhmetaicon']", "[class*='location']"]
 DESC_SEL = ["[class*='dang-inner-html']", "[class*='job-desc']", "section[class*='JDC']"]
 PROFILE_URL = "https://www.naukri.com/mnjuser/profile"
 
@@ -80,19 +81,36 @@ def chatbot(page, filler, s):
     return unknown
 
 
-def apply_one(page, job_id, title, href, cfg, s, filler):
+def ensure_wfh_filter(page):
+    """URL has wfhType=2; if Naukri dropped it, click 'Work from home' in the UI filter. True if active."""
+    if "wfhType=2" in page.url:
+        return True
+    for sel in ("label:has-text('Work from home')", "[data-filter-id='wfhType'] label",
+                "span:has-text('Work from home')"):
+        try:
+            el = page.locator(sel).first
+            if el.count() and el.is_visible():
+                el.click(timeout=3000)
+                page.wait_for_timeout(2500)
+                return True
+        except Exception:
+            continue
+    return False
+
+
+def apply_one(page, job_id, title, href, cfg, s, filler, filter_on=False):
     if True:  # single shared tab: never opened or closed here
         page.goto(href)
         page.wait_for_timeout(3500)
-        scope = scoped_text(page, HEADER_SEL + DESC_SEL)  # not the whole page body
+        scope = "\n".join([title, badge_text(page), scoped_text(page, HEADER_SEL + DESC_SEL)])
         try:
             company = page.locator("a.jd-header-comp-name, .jd-header-comp-name").first.inner_text().strip()
         except Exception:
             company = "unknown"
         if not title_matches(title, cfg):
-            record(PORTAL, job_id, title, company, href, "skipped_title:title has no cloud + role keyword")
+            record(PORTAL, job_id, title, company, href, "skipped_title:no target title / domain+role match")
             return False
-        ok, why = remote_verdict(scope, cfg)
+        ok, why = remote_verdict(scope, cfg, filter_active=filter_on)
         if not ok:
             record(PORTAL, job_id, title, company, href, f"skipped_not_remote:{why}")
             return False
@@ -131,13 +149,17 @@ def run(ctx, cfg):
             break
         print(f"[Naukri] Searching: {title}")
         page.goto(search_url(title))
+        page.wait_for_timeout(2000)
+        filter_on = ensure_wfh_filter(page)  # before collecting cards
+        if not filter_on:
+            print("   ! Naukri WFH filter not confirmed - jobs need 'remote' wording to pass.")
         for job_id, (t, href) in collect(page).items():
             if applied_today() >= s["max_daily"]:
                 break
             if already_processed(PORTAL, job_id, href):
                 continue
             try:
-                ok = apply_one(page, job_id, t, href, cfg, s, filler)
+                ok = apply_one(page, job_id, t, href, cfg, s, filler, filter_on)
                 print(f"   {'OK ' if ok else 'skip'} {job_id} {t}")
             except Exception as e:
                 record(PORTAL, job_id, t, "unknown", href, f"error:{str(e)[:80]}")

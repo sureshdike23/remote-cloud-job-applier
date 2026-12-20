@@ -25,7 +25,9 @@ class FormFiller:
             return s["current_ctc"]
         if "notice" in q:
             return s["notice_period"]
-        if any(k in q for k in ("remote", "work from home", "wfh")):
+        if "relocat" in q:  # before 'location' / 'remote' so "open to relocation?" never gets "Remote"
+            return s.get("willing_relocate", "No")
+        if any(k in q for k in ("remote", "work from home", "wfh", "work from anywhere")):
             return s["willing_remote"]
         if any(k in q for k in ("authorized", "authorised", "legally", "work permit", "visa")):
             return s["authorized"]

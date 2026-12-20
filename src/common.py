@@ -81,17 +81,35 @@ def applied_today():
 
 
 # ---------- filters ----------
-ROLE_RE = re.compile(
-    r"\b(engineer|engineers|architect|architects|lead|leads|manager|managers|consultant|"
-    r"consultants|devops|ai|operation|operations|sre)\b")
+_EMOJI_RE = re.compile("[^\x00-\u024f\u2010-\u2015]")  # anything outside Latin + dashes (emoji, symbols)
+_PAREN_RE = re.compile(r"\([^)]*\)|\[[^\]]*\]")
 
 
-def title_matches(title, cfg=None):
-    """'cloud' + any role word anywhere in the title (e.g. 'Cloud & AI Lead')."""
-    t = title.lower()
-    if re.search(r"\bcloud\b", t) and ROLE_RE.search(t):
+def normalize_title(title):
+    """lowercase, drop emojis and (parenthetical) / [bracketed] suffixes, turn / , - into spaces."""
+    t = _EMOJI_RE.sub(" ", (title or "").lower())
+    t = _PAREN_RE.sub(" ", t)
+    t = re.sub(r"[/,\-\u2010-\u2015|:&]", " ", t)
+    t = re.sub(r"[^a-z0-9+#.% ]", " ", t)
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def _has_word(norm_text, kw):
+    """Whole-word/phrase containment on already-normalized text (so 'sr' never matches 'users')."""
+    k = normalize_title(kw)
+    return bool(k) and f" {k} " in f" {norm_text} "
+
+
+def title_matches(title, cfg):
+    """Approve if (a) a target title is contained in the title, or
+    (b) a domain keyword AND a role keyword both appear."""
+    t = normalize_title(title)
+    if not t:
+        return False
+    if any(_has_word(t, x) for x in cfg.get("target_titles", [])):
         return True
-    return bool(cfg) and any(k in t for k in cfg.get("title_keywords", []))
+    return (any(_has_word(t, k) for k in cfg.get("domain_keywords", []))
+            and any(_has_word(t, k) for k in cfg.get("role_keywords", [])))
 
 
 _SAFE_PHRASES = re.compile(
@@ -101,21 +119,35 @@ _SAFE_PHRASES = re.compile(
     r"|\b(no|not|non|without|never)[\s-]+(a[\s-]+)?(hybrid|on-?\s?site|work from office)")
 
 
-def remote_verdict(text, cfg):
-    """(ok, reason). Ignores tech phrases like 'hybrid cloud' and negations like 'no hybrid'."""
+def _kw_re(kw):
+    parts = [re.escape(p) for p in re.split(r"[\s-]+", kw.lower().strip()) if p]
+    return re.compile(r"(?<![a-z0-9])" + r"[\s-]*".join(parts) + r"(?![a-z0-9])")
+
+
+def _find(text, kws):
+    return next((k for k in kws if _kw_re(k).search(text)), None)
+
+
+def remote_verdict(text, cfg, filter_active=False):
+    """(ok, reason). filter_active=True means the portal's own Remote/WFH-only search filter
+    was applied, so Remote is confirmed unless a reject_location_keyword shows up.
+    Ignores tech phrases like 'hybrid cloud' and negations like 'no hybrid'."""
     t = _SAFE_PHRASES.sub(" ", (text or "").lower())
-    if not t.strip():
+    if not t.strip() and not filter_active:
         return False, "no job header/description text found"
-    for k in cfg["reject_keywords"]:
-        if k in t:
-            return False, f"found '{k}' in job header/description"
-    if not any(k in t for k in cfg["remote_keywords"]):
+    rej = cfg.get("reject_location_keywords") or cfg.get("reject_keywords", [])
+    hit = _find(t, rej)
+    if hit:
+        return False, f"found '{hit}' in job header/description"
+    if filter_active:
+        return True, "remote (portal Remote/WFH filter active, no on-site/hybrid wording)"
+    if not _find(t, cfg.get("remote_keywords", [])):
         return False, "no 'remote' / 'work from home' tag in job header/description"
     return True, "remote"
 
 
-def is_remote_only(text, cfg):
-    return remote_verdict(text, cfg)[0]
+def is_remote_only(text, cfg, filter_active=False):
+    return remote_verdict(text, cfg, filter_active)[0]
 
 
 def scoped_text(page, selectors):
@@ -126,6 +158,26 @@ def scoped_text(page, selectors):
             loc = page.locator(sel)
             if loc.count():
                 parts.append(loc.first.inner_text())
+        except Exception:
+            pass
+    return "\n".join(parts)
+
+
+BADGE_SEL = ["[class*='badge']", "[class*='pill']", "[class*='chip']", "[class*='-tag']", "[class*='Tag']",
+             "[class*='location']", "[class*='Location']", "[class*='work-mode']", "[class*='workMode']",
+             "[class*='wfh']", "[data-testid*='location']"]
+
+
+def badge_text(page, selectors=None, limit=40):
+    """Text of ALL location pills / badges / tags (scoped_text only takes the first match)."""
+    parts = []
+    for sel in selectors or BADGE_SEL:
+        try:
+            loc = page.locator(sel)
+            for i in range(min(loc.count(), limit)):
+                t = loc.nth(i).inner_text(timeout=1500).strip()
+                if t and len(t) < 120:
+                    parts.append(t)
         except Exception:
             pass
     return "\n".join(parts)

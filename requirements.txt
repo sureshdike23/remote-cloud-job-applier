@@ -2,3 +2,4 @@ playwright>=1.44
 python-dotenv>=1.0
 pyyaml>=6.0
 pandas>=2.0
+certifi>=2024.2.2

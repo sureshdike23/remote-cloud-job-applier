@@ -5,7 +5,7 @@
 Think of it as a **helper that looks for jobs while you sleep**. Every time you start it, it:
 
 1. 🔎 **Searches 6 job websites** for cloud jobs: **LinkedIn, Naukri, Instahyre, Cutshort, Hirist, Wellfound**.
-2. 🌍 **Checks "global remote" career pages** (Remotive, Remote OK, We Work Remotely and some company career pages) and saves direct links for you.
+2. 🌍 **Checks "global remote" career pages** (Remotive, Remote OK, We Work Remotely, **Himalayas**, **Japan Dev**, **micro1** and some company career pages) and saves direct links for you.
 3. 🏠 **Keeps only 100% Remote / Work-From-Home jobs.** Hybrid, On-site, Work-from-Office and Relocation jobs are thrown away.
 4. ✍️ **Fills in the application** (your name, phone, experience, resume) and **applies**.
 5. 📒 **Writes every job it touched** into a notebook (`data/applied_jobs.csv`) so it never repeats a job.
@@ -145,7 +145,7 @@ python src/main.py --portal linkedin
 | Table | What it shows |
 |---|---|
 | **Table 1 – Successfully Applied Jobs** | Jobs the robot applied to (or filled and is waiting for you). |
-| **Table 2 – Global USD & All-Remote Direct Career Links** | Remote jobs worldwide with the **official apply link**. Click and apply yourself. |
+| **Table 2 – Global USD & All-Remote Direct Career Links** (from Remotive, Remote OK, We Work Remotely, Himalayas, Japan Dev, micro1) | Remote jobs worldwide with the **official apply link**. Click and apply yourself. |
 | **Table 3 – Skipped / Needs Attention Log** | Every job it did NOT apply to, with the **exact reason**, e.g. `skipped_not_remote`, `skipped_unknown_question`, `skipped_title`. |
 
 ### 📒 `data/applied_jobs.csv`

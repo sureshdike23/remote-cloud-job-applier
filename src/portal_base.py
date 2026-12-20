@@ -3,14 +3,32 @@ Each portal file only supplies selectors; selectors are best-effort and may need
 import re
 
 from browser_manager import get_tab
-from common import (already_processed, applied_today, human_delay, record, remote_verdict,
-                    scoped_text, settings, title_matches, ROOT)
+from common import (already_processed, applied_today, badge_text, human_delay, record,
+                    remote_verdict, scoped_text, settings, title_matches, ROOT)
 from form_filler import FormFiller
 
 GENERIC_HEADER = ["header", "[class*='job-header']", "[class*='jobHeader']", "[class*='JobHeader']",
                   "[class*='job-title']", "[class*='location']"]
 GENERIC_DESC = ["[class*='description']", "[class*='Description']", "[class*='job-detail']",
                 "article", "main"]
+
+
+def apply_remote_filter(page, spec):
+    """Make sure the portal's own Remote / Work-From-Home filter is on BEFORE scraping cards.
+    URL parameter (spec['filter_param'], checked to survive the page load) and/or UI clicks
+    (spec['filter_clicks']). Returns True when the filter is confirmed active."""
+    active = bool(spec.get("filter_param")) and spec["filter_param"] in page.url
+    for sel in spec.get("filter_clicks", []):
+        try:
+            el = page.locator(sel).first
+            if el.count() and el.is_visible():
+                el.click(timeout=3000)
+                page.wait_for_timeout(2500)
+                active = True
+                break
+        except Exception:
+            continue
+    return active
 
 
 def run_portal(ctx, cfg, spec):
@@ -27,6 +45,9 @@ def run_portal(ctx, cfg, spec):
         try:
             page.goto(spec["search_url"](title), timeout=45000)
             page.wait_for_timeout(4000)
+            filter_on = apply_remote_filter(page, spec)  # before collecting cards
+            if not filter_on:
+                print(f"   ! {name}: Remote/WFH filter not confirmed - jobs need 'remote' wording to pass.")
             jobs = _collect(page, spec)
         except Exception as e:
             print(f"   could not load search ({str(e)[:60]}). Are you logged in?")
@@ -37,7 +58,7 @@ def run_portal(ctx, cfg, spec):
             if already_processed(name, job_id, href):
                 continue
             try:
-                ok = _apply_one(page, spec, job_id, href, cfg, s, filler)
+                ok = _apply_one(page, spec, job_id, href, cfg, s, filler, filter_on)
                 print(f"   {'OK ' if ok else 'skip'} {job_id}")
             except Exception as e:
                 record(name, job_id, "unknown", "unknown", href, f"error:{str(e)[:100]}")
@@ -69,17 +90,18 @@ def _first_text(page, sels, default):
     return default
 
 
-def _apply_one(page, spec, job_id, href, cfg, s, filler):
+def _apply_one(page, spec, job_id, href, cfg, s, filler, filter_on=False):
     name = spec["name"]
     page.goto(href, timeout=45000)
     page.wait_for_timeout(3500)
     title = _first_text(page, ["h1"], "unknown")
     company = _first_text(page, spec.get("company_sel", ["[class*='company']"]), "unknown")
     if not title_matches(title, cfg):
-        record(name, job_id, title, company, href, "skipped_title:title has no cloud + role keyword")
+        record(name, job_id, title, company, href, "skipped_title:no target title / domain+role match")
         return False
-    scope = scoped_text(page, spec.get("header_sel", GENERIC_HEADER) + spec.get("desc_sel", GENERIC_DESC))
-    ok, why = remote_verdict(scope, cfg)
+    scope = "\n".join([title, badge_text(page),
+                       scoped_text(page, spec.get("header_sel", GENERIC_HEADER) + spec.get("desc_sel", GENERIC_DESC))])
+    ok, why = remote_verdict(scope, cfg, filter_active=filter_on)
     if not ok:
         record(name, job_id, title, company, href, f"skipped_not_remote:{why}")
         return False
